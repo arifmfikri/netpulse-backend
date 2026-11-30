@@ -72,7 +72,7 @@ describe("Device API Authentication & Validation", () => {
                     .send({
                         name: "Device Test",
                         email: email,
-                        password: "123456"
+                        password: "NetPulseTest!123"
                     });
 
 
@@ -87,7 +87,7 @@ describe("Device API Authentication & Validation", () => {
                     .post("/api/auth/login")
                     .send({
                         email: email,
-                        password: "123456"
+                        password: "NetPulseTest!123"
                     });
 
 
@@ -171,7 +171,7 @@ describe("Device API Authentication & Validation", () => {
                     .send({
                         name: "Validation Test",
                         email: email,
-                        password: "123456"
+                        password: "NetPulseTest!123"
                     });
 
 
@@ -186,7 +186,7 @@ describe("Device API Authentication & Validation", () => {
                     .post("/api/auth/login")
                     .send({
                         email: email,
-                        password: "123456"
+                        password: "NetPulseTest!123"
                     });
 
 

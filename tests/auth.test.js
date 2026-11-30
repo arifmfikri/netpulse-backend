@@ -19,7 +19,7 @@ describe("Authentication API", () => {
                 .send({
                     name: "Test User",
                     email: uniqueEmail,
-                    password: "123456"
+                    password: "NetPulseTest!123"
                 });
 
         expect(response.statusCode).toBe(201);
@@ -59,7 +59,7 @@ describe("Authentication API", () => {
                     .send({
                         name: "Test User",
                         email: "email-salah",
-                        password: "123456"
+                        password: "NetPulseTest!123"
                     });
 
             expect(response.statusCode).toBe(400);
@@ -79,7 +79,7 @@ describe("Authentication API", () => {
             await request(app)
                 .post("/api/auth/login")
                 .send({
-                    password: "123456"
+                    password: "NetPulseTest!123"
                 });
 
         expect(response.statusCode).toBe(400);
@@ -112,7 +112,7 @@ describe("Authentication API", () => {
                     .send({
                         name: "Login Test",
                         email: uniqueEmail,
-                        password: "123456"
+                        password: "NetPulseTest!123"
                     });
 
 
@@ -128,7 +128,7 @@ describe("Authentication API", () => {
                     .post("/api/auth/login")
                     .send({
                         email: uniqueEmail,
-                        password: "123456"
+                        password: "NetPulseTest!123"
                     });
 
 
