@@ -1,58 +1,30 @@
-const swaggerJsdoc = require("swagger-jsdoc");
-
-const options = {
-    definition: {
-        openapi: "3.0.0",
-
-        info: {
-            title: "NetPulse API",
-            version: "1.0.0",
-            description:
-                "REST API untuk monitoring IoT devices, telemetry, dan incidents"
-        },
-
-        servers: [
-            {
-                url: "http://localhost:3000",
-                description: "Local Development Server"
-            }
-        ],
-
-        tags: [
-            {
-                name: "Authentication",
-                description: "Authentication dan user access"
-            },
-            {
-                name: "Devices",
-                description: "Manajemen perangkat IoT"
-            },
-            {
-                name: "Telemetry",
-                description: "Data telemetry perangkat"
-            },
-            {
-                name: "Incidents",
-                description: "Manajemen incident"
-            }
-        ],
-
-        components: {
-            securitySchemes: {
-                bearerAuth: {
-                    type: "http",
-                    scheme: "bearer",
-                    bearerFormat: "JWT"
-                }
-            }
-        }
-    },
-
-    apis: [
-        "./src/routes/*.js"
-    ]
-};
-
-const swaggerSpec = swaggerJsdoc(options);
-
-module.exports = swaggerSpec;
+const json={type:"object"};
+const schema=(properties,required=[])=>({type:"object",properties,required});
+const str={type:"string"},num={type:"number"},int={type:"integer"};
+const spec={openapi:"3.0.3",info:{title:"NetPulse API",version:"1.1.0",description:"Secure IoT monitoring and incident management."},servers:[{url:"/"}],components:{securitySchemes:{bearerAuth:{type:"http",scheme:"bearer",bearerFormat:"JWT"},deviceAuth:{type:"http",scheme:"bearer",bearerFormat:"NetPulse device token"}}},paths:{}};
+function add(path,method,summary,tag,auth,body,success=200,query=[]){
+ const parameters=[...Array.from(path.matchAll(/\{([^}]+)\}/g),m=>({in:"path",name:m[1],required:true,schema:m[1]==="id"?int:str})),...query.map(name=>({in:"query",name,schema:["page","limit","device_id"].includes(name)?int:str}))];
+ spec.paths[path]??={};spec.paths[path][method]={summary,tags:[tag],security:auth?[{[auth]:[]}]:[],...(parameters.length?{parameters}:{}),...(body?{requestBody:{required:true,content:{"application/json":{schema:body}}}}:{}),responses:{[success]:{description:"Success",content:{"application/json":{schema:json}}},400:{description:"Invalid input"},401:{description:"Unauthorized"},403:{description:"Forbidden"},404:{description:"Not found"},409:{description:"Conflict"},429:{description:"Rate limited"},500:{description:"Internal error"}}};
+}
+const U="bearerAuth",D="deviceAuth",A="Authentication",V="Devices",T="Telemetry",I="Incidents";
+add("/api/auth/register","post","Register",A,null,schema({name:str,email:str,password:{type:"string",minLength:12,format:"password"}},["name","email","password"]),201);
+add("/api/auth/login","post","Login",A,null,schema({email:str,password:{type:"string",format:"password"}},["email","password"]));
+add("/api/auth/me","get","Current user",A,U);
+const dev=schema({name:str,device_type:str,location:{type:"string",nullable:true}},["name","device_type"]);
+add("/api/devices","get","List devices",V,U,null,200,["page","limit","status"]);add("/api/devices","post","Create device; token returned once",V,U,dev,201);
+add("/api/devices/{id}","get","Read device",V,U);add("/api/devices/{id}","put","Replace metadata",V,U,dev);add("/api/devices/{id}","delete","Archive device",V,U);
+add("/api/devices/{id}/rotate-token","post","Rotate credential",V,U);
+add("/api/devices/{id}/rules","get","List rules",V,U);
+add("/api/devices/{id}/rules/{metric_type}","put","Configure threshold",V,U,schema({comparator:{type:"string",enum:["gt","lt"]},threshold:num,severity:{type:"string",enum:["warning","critical"]},enabled:{type:"boolean"}},["comparator","threshold","severity"]));
+add("/api/telemetry","post","Submit telemetry with device token",T,D,schema({device_id:int,metric_type:{type:"string",enum:["temperature","humidity","cpu_usage","latency","packet_loss"]},value:num,unit:str,recorded_at:{type:"string",format:"date-time"},event_id:str},["metric_type","value"]),201);
+add("/api/telemetry/heartbeat","post","Heartbeat",T,D);
+add("/api/telemetry/devices/{id}/telemetry","get","Telemetry history",T,U,null,200,["page","limit","metric_type","from","to"]);
+add("/api/telemetry/devices/{id}/latest","get","Latest per metric",T,U);
+add("/api/incidents","get","List incidents",I,U,null,200,["page","limit","status","severity","device_id"]);
+add("/api/incidents/{id}","get","Incident detail",I,U);
+add("/api/incidents/{id}/history","get","Incident audit history",I,U);
+add("/api/incidents/{id}/acknowledge","patch","Acknowledge",I,U);
+add("/api/incidents/{id}/resolve","patch","Resolve (active condition requires note)",I,U,schema({note:str}));
+add("/health/live","get","Liveness","Health",null);
+add("/health/ready","get","Database readiness","Health",null);
+module.exports=spec;

@@ -1,72 +1,28 @@
-const express = require("express");
-
-const swaggerUi = require("swagger-ui-express");
-const swaggerSpec = require("./docs/swagger");
-
-const authRoutes =
-    require("./routes/authRoutes");
-
-const deviceRoutes =
-    require("./routes/deviceRoutes");
-
-const telemetryRoutes =
-    require("./routes/telemetryRoutes");
-
-const incidentRoutes =
-    require("./routes/incidentRoutes");
-
-const {
-    notFound,
-    errorHandler
-} = require("./middleware/errorHandler");
-
-
-const app = express();
-
-// GLOBAL MIDDLEWARE
-app.use(express.json());
-
-app.use(
-    "/api-docs",
-    swaggerUi.serve,
-    swaggerUi.setup(swaggerSpec)
-);
-
-// ROOT
-app.get("/", (req, res) => {
-
-    res.json({
-        success: true,
-        message: "NetPulse API is running"
-    });
-
-});
-
-// API ROUTES
-app.use(
-    "/api/auth",
-    authRoutes
-);
-
-app.use(
-    "/api/devices",
-    deviceRoutes
-);
-
-app.use(
-    "/api/telemetry",
-    telemetryRoutes
-);
-
-app.use(
-    "/api/incidents",
-    incidentRoutes
-);
-
-// 404
-app.use(notFound);
-
-// GLOBAL ERROR HANDLER
-app.use(errorHandler);
-
-module.exports = app;
+const express=require("express");
+const helmet=require("helmet");
+const cors=require("cors");
+const swaggerUi=require("swagger-ui-express");
+const spec=require("./docs/swagger");
+const pool=require("./config/database");
+const {config}=require("./config/env");
+const {randomUUID}=require("node:crypto");
+const {notFound,errorHandler}=require("./middleware/errorHandler");
+const rate=require("./middleware/rateLimit");
+const app=express();
+app.disable("x-powered-by");
+app.use(helmet({contentSecurityPolicy:{directives:{"upgrade-insecure-requests":null}}}));
+app.use(cors({origin:(origin,cb)=>cb(null,!origin||config().corsOrigins.includes(origin)),methods:["GET","POST","PUT","PATCH","DELETE"],allowedHeaders:["Authorization","Content-Type"]}));
+app.use((req,res,next)=>{req.requestId=randomUUID();res.set("X-Request-Id",req.requestId);res.set("Cache-Control","no-store");const at=Date.now();res.on("finish",()=>{if(process.env.NODE_ENV!=="test")console.log(JSON.stringify({event:"http",request_id:req.requestId,method:req.method,path:req.path,status:res.statusCode,ms:Date.now()-at}))});next()});
+app.use(rate(500,60000));
+app.use(express.json({limit:"32kb"}));
+app.get("/",(req,res)=>res.json({success:true,message:"NetPulse API is running"}));
+app.get("/health/live",(req,res)=>res.json({success:true,status:"live"}));
+app.get("/health/ready",async(req,res)=>{try{await pool.query("SELECT 1 FROM schema_migrations LIMIT 1");res.json({success:true,status:"ready"})}catch{res.status(503).json({success:false,status:"not_ready"})}});
+app.get("/openapi.json",(req,res)=>res.json(spec));
+app.use("/api-docs",swaggerUi.serve,swaggerUi.setup(spec,{swaggerOptions:{persistAuthorization:false}}));
+app.use("/api/auth",require("./routes/authRoutes"));
+app.use("/api/devices",require("./routes/deviceRoutes"));
+app.use("/api/telemetry",require("./routes/telemetryRoutes"));
+app.use("/api/incidents",require("./routes/incidentRoutes"));
+app.use(notFound);app.use(errorHandler);
+module.exports=app;
